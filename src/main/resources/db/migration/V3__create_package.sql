@@ -1,0 +1,69 @@
+CREATE OR REPLACE PACKAGE BOOK_OPERATIONS AS
+    PROCEDURE INSERT_BOOK(
+        p_title IN VARCHAR2,
+        p_author IN VARCHAR2,
+        p_publisher IN VARCHAR2
+    );
+
+    PROCEDURE GET_BOOKS(
+        p_cursor OUT SYS_REFCURSOR
+    );
+END BOOK_OPERATIONS;
+/
+
+CREATE OR REPLACE PACKAGE BODY BOOK_OPERATIONS AS
+
+    PROCEDURE INSERT_BOOK(
+        p_title IN VARCHAR2,
+        p_author IN VARCHAR2,
+        p_publisher IN VARCHAR2
+    ) IS
+        v_author_id NUMBER;
+        v_publisher_id NUMBER;
+BEGIN
+BEGIN
+INSERT INTO AUTHORS(NAME)
+VALUES (p_author)
+    RETURNING ID INTO v_author_id;
+EXCEPTION
+            WHEN DUP_VAL_ON_INDEX THEN
+SELECT ID INTO v_author_id FROM AUTHORS WHERE NAME = p_author;
+END;
+
+BEGIN
+INSERT INTO PUBLISHERS(NAME)
+VALUES (p_publisher)
+    RETURNING ID INTO v_publisher_id;
+EXCEPTION
+            WHEN DUP_VAL_ON_INDEX THEN
+SELECT ID INTO v_publisher_id FROM PUBLISHERS WHERE NAME = p_publisher;
+END;
+
+INSERT INTO BOOKS(TITLE, AUTHOR_ID, PUBLISHER_ID)
+VALUES (p_title, v_author_id, v_publisher_id);
+
+COMMIT;
+EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            RAISE_APPLICATION_ERROR(-20001, SQLERRM);
+END INSERT_BOOK;
+
+    PROCEDURE GET_BOOKS(
+        p_cursor OUT SYS_REFCURSOR
+    ) IS
+BEGIN
+OPEN p_cursor FOR
+SELECT
+    b.ID AS book_id,
+    b.TITLE AS title,
+    a.NAME AS author_name,
+    p.NAME AS publisher_name
+FROM BOOKS b
+         JOIN AUTHORS a ON b.AUTHOR_ID = a.ID
+         JOIN PUBLISHERS p ON b.PUBLISHER_ID = p.ID
+ORDER BY b.ID;
+END GET_BOOKS;
+
+END BOOK_OPERATIONS;
+/
